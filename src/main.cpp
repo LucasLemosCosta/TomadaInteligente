@@ -2,7 +2,6 @@
 #include <WiFi.h>
 #include <ArduinoJson.h>
 #include <PubSubClient.h>
-
 const char *SSID = "SENAI EDUCACIONAL";
 const char *password = "info@134";
 
