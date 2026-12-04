@@ -15,6 +15,9 @@ PubSubClient mqtt(wifeClient);
 
 void aoReceber(char *, byte *, unsigned int);
 
+void initMqtt();
+void initWiFi();
+
 void setup()
 {
   Serial.begin(115200);
