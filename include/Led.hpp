@@ -7,6 +7,8 @@ private:
 
 public:
     Led(int pinoEscolhido); // Construtor: configura o pino
-    void acender();         // Declara a ação de acender
-    void apagar();          // Declara a ação de apagar
+    void Conectando();         // Declara a ação de conectar
+    void piscar();            
+    void acender();
+    void apagar();
 };

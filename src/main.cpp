@@ -2,8 +2,20 @@
 #include <WiFi.h>
 #include <ArduinoJson.h>
 #include <PubSubClient.h>
+#include "Led.hpp"
 const char *SSID = "SENAI EDUCACIONAL";
 const char *password = "info@134";
+
+//! ====== LEDS =============
+
+Led ledVermelho1(6);
+Led ledVermelho2(7);
+Led ledVerde(5);
+Led ledAmarelo(4);
+
+//! =============================
+
+
 
 const char *BROKER = "broker.emqx.io";
 const int PORTA = 1883;
@@ -38,10 +50,12 @@ void initWiFi()
   {
     Serial.print(".");
     delay(500);
+    ledAmarelo.Conectando();
   }
 
   Serial.print(" Wife Conectado");
-
+ ledAmarelo.apagar();
+ ledVerde.acender();
   delay(1000);
 }
 
