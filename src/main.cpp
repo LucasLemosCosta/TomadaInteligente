@@ -26,6 +26,7 @@ void setup()
 
 void loop()
 {
+  mqtt.loop();
 }
 
 void initWiFi()
