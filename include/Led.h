@@ -1,7 +1,11 @@
-#pragma once
+#ifndef LED_H
+
+#define LED_H
+
 #include <Arduino.h> // Necessário para reconhecer funções como pinMode e digitalWrite
 
-class Led {
+class Led 
+{
 private:
     int pino; // Guarda o número do pino onde o LED está ligado
 
@@ -12,3 +16,5 @@ public:
     void acender();
     void apagar();
 };
+
+#endif
