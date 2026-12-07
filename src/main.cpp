@@ -60,7 +60,6 @@ void setup()
 void loop()
 {
   int valorPotenciometro = analogRead(pinPotenciometro);
-  Serial.println(valorPotenciometro);
   delay(500);
   conectividade.update();
 }
