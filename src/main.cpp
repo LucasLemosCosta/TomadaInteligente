@@ -19,10 +19,15 @@ Led ledVerde(5);
 #define PORTAL_SENHA nullptr
 #define PORTAL_TENTATIVAS 3
 
-// BROKER
-#define BROKER "broker.emqx.io"
-#define PORTA 1883
-#define CLIENT_ID "tomada-inteligente-esp32"
+// AWS IoT Core
+#define AWS_ENDPOINT "akkl5mbw5wlog-ats.iot.us-east-1.amazonaws.com"
+#define AWS_PORTA 8883
+#define AWS_CLIENT_ID "ESP32_Tomada_Inteligente"
+
+// Certificados no LittleFS
+#define AWS_CA "/certs/AmazonRootCA1.pem"
+#define AWS_CERT "/certs/device.crt"
+#define AWS_PRIVATE_KEY "/certs/private.key"
 
 // Tópicos do MQTT
 #define TOPICO_COMANDO "senai134/TomadaInteligente/comando"
@@ -71,10 +76,17 @@ void initConectividade()
   initWiFi();
   initMqtt();
 
-  conectividade.beginSimples(
-      WIFI_SALVO,
-      {BROKER, PORTA, CLIENT_ID, "", ""},
-      topicos);
+  conectividade.beginAWS(
+    WIFI_SALVO,
+    {
+        AWS_ENDPOINT,
+        AWS_PORTA,
+        AWS_CLIENT_ID,
+        AWS_CA,
+        AWS_CERT,
+        AWS_PRIVATE_KEY
+    },
+    topicos);
 }
 
 void initWiFi()
@@ -125,7 +137,6 @@ void aoConectarMQTT()
 void aoDesconectarMQTT()
 {
   Serial.println("MQTT desconectado!");
-
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("MQTT Desconectado");
