@@ -1,16 +1,15 @@
 #include <Arduino.h>
 #include <ConectividadeESP32.h>
-#include <ArduinoJson.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
-#include "Led.hpp"
+#include <ArduinoJson.h>
+#include "Led.h"
 
 //! ====== LEDS =============
 
 Led ledVermelho1(6);
 Led ledVermelho2(7);
 Led ledVerde(5);
-Led ledAmarelo(4);
 
 //! =============================
 
@@ -36,6 +35,9 @@ ConfigTopicos topicos = {TOPICOS_PUB, 1, TOPICOS_SUB, 1};
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
+//Pinons
+const int pinPotenciometro = 4;
+
 // Eventos WiFi
 void aoConectarWiFi();
 void aoDesconectarWiFi();
@@ -54,13 +56,13 @@ void setup()
 {
   Serial.begin(115200);
   Wire.begin(8, 9);
-  ledAmarelo.Conectando();
   initLCD();
   initConectividade();
 }
 
 void loop()
 {
+  int valorPotenciometro = analogRead(pinPotenciometro);
   conectividade.update();
 }
 
@@ -93,8 +95,6 @@ void aoConectarWiFi()
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("Wi-Fi Conectado");
-  // LED
-  ledAmarelo.apagar();
   ledVerde.acender();
 }
 void aoDesconectarWiFi()
@@ -151,3 +151,4 @@ void initLCD()
   lcd.setCursor(0, 0);
   lcd.print("LCD conectado!");
 }
+

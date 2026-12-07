@@ -1,4 +1,4 @@
-#include "Led.hpp" // Conecta com o arquivo da pasta include
+#include "Led.h" // Conecta com o arquivo da pasta include
 
 // Configura o pino como saída assim que o LED é criado
 Led::Led(int pinoEscolhido) {
