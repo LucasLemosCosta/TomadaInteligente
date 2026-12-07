@@ -10,7 +10,6 @@
 Led ledVermelho1(6);
 Led ledVermelho2(7);
 Led ledVerde(5);
-Led ledAmarelo(4);
 
 //! =============================
 
@@ -36,6 +35,9 @@ ConfigTopicos topicos = {TOPICOS_PUB, 1,TOPICOS_SUB, 1};
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
+//Pinons
+const int pinPotenciometro = 4;
+
 // Eventos WiFi
 void aoConectarWiFi();
 void aoDesconectarWiFi();
@@ -51,13 +53,15 @@ void initLCD();
 void setup()
 {
   Serial.begin(115200);
-  ledAmarelo.Conectando();
   initLCD();
   initConectividade();
 }
 
 void loop()
 {
+  int valorPotenciometro = analogRead(pinPotenciometro);
+  Serial.println(valorPotenciometro);
+  delay(500);
   conectividade.update();
 }
 
@@ -92,7 +96,6 @@ void aoConectarWiFi()
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("Wi-Fi Conectado");
-  ledAmarelo.apagar();
   ledVerde.acender();
 }
 void aoDesconectarWiFi()
