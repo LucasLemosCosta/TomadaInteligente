@@ -29,18 +29,42 @@ Led ledVerde(5);
 #define AWS_CERT "/certs/device.crt"
 #define AWS_PRIVATE_KEY "/certs/private.key"
 
-// Tópicos do MQTT
+// Tópicos MQTT da aplicação
 #define TOPICO_COMANDO "senai134/TomadaInteligente/comando"
 #define TOPICO_RESPOSTA "senai134/TomadaInteligente/resposta"
 
-const char *TOPICOS_PUB[] = {TOPICO_RESPOSTA};
-const char *TOPICOS_SUB[] = {TOPICO_COMANDO};
-ConfigTopicos topicos = {TOPICOS_PUB, 1, TOPICOS_SUB, 1};
+// Tópicos AWS IoT Device Shadow
+#define SHADOW_GET "$aws/things/ESP32_Tomada_Inteligente/shadow/get"
+
+#define SHADOW_GET_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/accepted"
+#define SHADOW_GET_REJECTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/rejected"
+
+#define SHADOW_UPDATE_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/accepted"
+#define SHADOW_UPDATE_REJECTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/rejected"
+#define SHADOW_UPDATE_DELTA "$aws/things/ESP32_Tomada_Inteligente/shadow/update/delta"
+#define SHADOW_UPDATE "$aws/things/ESP32_Tomada_Inteligente/shadow/update"
+
+// Tópicos de publicação
+const char *TOPICOS_PUB[] = {
+    TOPICO_RESPOSTA};
+
+// Tópicos de inscrição
+const char *TOPICOS_SUB[] = {
+    TOPICO_COMANDO,
+    SHADOW_GET_ACCEPTED,
+    SHADOW_GET_REJECTED,
+    SHADOW_UPDATE_ACCEPTED,
+    SHADOW_UPDATE_REJECTED,
+    SHADOW_UPDATE_DELTA};
+
+ConfigTopicos topicos = {
+    TOPICOS_PUB, 1,
+    TOPICOS_SUB, 6};
 
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
-//Pinons
+// Pinons
 const int pinPotenciometro = 4;
 
 // Eventos WiFi
@@ -77,16 +101,14 @@ void initConectividade()
   initMqtt();
 
   conectividade.beginAWS(
-    WIFI_SALVO,
-    {
-        AWS_ENDPOINT,
-        AWS_PORTA,
-        AWS_CLIENT_ID,
-        AWS_CA,
-        AWS_CERT,
-        AWS_PRIVATE_KEY
-    },
-    topicos);
+      WIFI_SALVO,
+      {AWS_ENDPOINT,
+       AWS_PORTA,
+       AWS_CLIENT_ID,
+       AWS_CA,
+       AWS_CERT,
+       AWS_PRIVATE_KEY},
+      topicos);
 }
 
 void initWiFi()
@@ -128,7 +150,11 @@ void initMqtt()
 void aoConectarMQTT()
 {
   Serial.println("MQTT conectado!");
-  conectividade.publicar(TOPICO_RESPOSTA,"MQTT Conectado");
+
+  conectividade.publicar(SHADOW_GET, "{}");
+
+  conectividade.publicar(TOPICO_RESPOSTA, "MQTT Conectado");
+
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("MQTT Conectado");
@@ -148,12 +174,69 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
   Serial.printf("Topico: %s\n", topico);
   Serial.printf("Mensagem: %s\n", mensagem.c_str());
 
-  // TODO Ação da Tomada
+  // Verifica se a mensagem veio do Device Shadow
+  if (strcmp(topico, SHADOW_UPDATE_DELTA) == 0)
+  {
+    JsonDocument documento;
+
+    DeserializationError erro = deserializeJson(documento, mensagem);
+
+    if (erro)
+    {
+      Serial.println("Erro ao interpretar JSON do Shadow!");
+      return;
+    }
+
+    const char *estado = documento["state"]["tomada"];
+
+    if (estado == nullptr)
+    {
+      Serial.println("Estado da tomada nao encontrado!");
+      return;
+    }
+
+    // Prepara o estado reportado
+    JsonDocument resposta;
+
+    if (strcmp(estado, "ligada") == 0)
+    {
+      Serial.println("Comando recebido: LIGAR TOMADA");
+      resposta["state"]["reported"]["tomada"] = "ligada";
+    }
+    else if (strcmp(estado, "desligada") == 0)
+    {
+      Serial.println("Comando recebido: DESLIGAR TOMADA");
+      resposta["state"]["reported"]["tomada"] = "desligada";
+    }
+    else
+    {
+      Serial.println("Estado desconhecido!");
+      return;
+    }
+
+    // Converte o JSON para String
+    String payload;
+    serializeJson(resposta, payload);
+
+    // Publica o estado reported na AWS
+    bool publicado = conectividade.publicar(
+        SHADOW_UPDATE,
+        payload.c_str());
+
+    if (publicado)
+    {
+      Serial.println("Estado reported publicado!");
+      Serial.println(payload);
+    }
+    else
+    {
+      Serial.println("Falha ao publicar estado reported!");
+    }
+  }
 }
 
 void initLCD()
 {
-  
 
   lcd.init();
   lcd.backlight();
@@ -162,4 +245,3 @@ void initLCD()
   lcd.setCursor(0, 0);
   lcd.print("LCD conectado!");
 }
-
