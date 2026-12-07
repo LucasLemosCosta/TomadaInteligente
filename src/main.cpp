@@ -35,6 +35,9 @@ ConfigTopicos topicos = {TOPICOS_PUB, 1,TOPICOS_SUB, 1};
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
+//Controle 
+bool isMqttConnected = false;
+
 //Pinons
 const int pinPotenciometro = 4;
 
@@ -43,6 +46,7 @@ void aoConectarWiFi();
 void aoDesconectarWiFi();
 //Eventos Mqtt
 void aoReceberMensagem(const char *topico, const String &mensagem);
+void aoConectarMqtt();
 
 // Inicialização de processos
 void initMqtt();
@@ -60,8 +64,18 @@ void setup()
 void loop()
 {
   int valorPotenciometro = analogRead(pinPotenciometro);
-  delay(500);
   conectividade.update();
+  static bool Flagpotenciometro = false;
+  if (valorPotenciometro > 3000 && !Flagpotenciometro && isMqttConnected)
+  {
+    Flagpotenciometro = true;
+    conectividade.publicar("senai134/TomadaInteligente/resposta", "SOBRECARGA");
+  }
+
+
+
+
+
 }
 
 void initConectividade()
@@ -109,6 +123,12 @@ void aoDesconectarWiFi()
 void initMqtt()
 {
   conectividade.registrarCallbackMensagem(aoReceberMensagem);
+  conectividade.registrarCallbackMQTTConectado(aoConectarMqtt);
+}
+
+void aoConectarMqtt()
+{
+  isMqttConnected = true;
 }
 
 void aoReceberMensagem(const char *topico, const String &mensagem)
