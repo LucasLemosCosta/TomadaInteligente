@@ -30,7 +30,7 @@ Led ledVerde(5);
 
 const char *TOPICOS_PUB[] = {TOPICO_RESPOSTA};
 const char *TOPICOS_SUB[] = {TOPICO_COMANDO};
-ConfigTopicos topicos = {TOPICOS_PUB, 1,TOPICOS_SUB, 1};
+ConfigTopicos topicos = {TOPICOS_PUB, 1, TOPICOS_SUB, 1};
 
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
@@ -41,8 +41,10 @@ const int pinPotenciometro = 4;
 // Eventos WiFi
 void aoConectarWiFi();
 void aoDesconectarWiFi();
-//Eventos Mqtt
+// Eventos Mqtt
 void aoReceberMensagem(const char *topico, const String &mensagem);
+void aoConectarMQTT();
+void aoDesconectarMQTT();
 
 // Inicialização de processos
 void initMqtt();
@@ -53,6 +55,7 @@ void initLCD();
 void setup()
 {
   Serial.begin(115200);
+  Wire.begin(8, 9);
   initLCD();
   initConectividade();
 }
@@ -60,7 +63,6 @@ void setup()
 void loop()
 {
   int valorPotenciometro = analogRead(pinPotenciometro);
-  delay(500);
   conectividade.update();
 }
 
@@ -72,8 +74,7 @@ void initConectividade()
   conectividade.beginSimples(
       WIFI_SALVO,
       {BROKER, PORTA, CLIENT_ID, "", ""},
-      topicos
-    );
+      topicos);
 }
 
 void initWiFi()
@@ -85,13 +86,12 @@ void initWiFi()
       PORTAL_AUTOMATICO,
       PORTAL_NOME,
       PORTAL_SENHA,
-      PORTAL_TENTATIVAS
-    );
+      PORTAL_TENTATIVAS);
 }
 void aoConectarWiFi()
 {
   Serial.println("Wi-Fi conectado!");
-  initMqtt();
+  // LCD
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("Wi-Fi Conectado");
@@ -100,7 +100,7 @@ void aoConectarWiFi()
 void aoDesconectarWiFi()
 {
   Serial.println("Wi-Fi desconectado!");
-  
+
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("Wi-Fi desconectado");
@@ -109,6 +109,26 @@ void aoDesconectarWiFi()
 void initMqtt()
 {
   conectividade.registrarCallbackMensagem(aoReceberMensagem);
+  conectividade.registrarCallbackMQTTConectado(aoConectarMQTT);
+  conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
+}
+
+void aoConectarMQTT()
+{
+  Serial.println("MQTT conectado!");
+  conectividade.publicar(TOPICO_RESPOSTA,"MQTT Conectado");
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("MQTT Conectado");
+}
+
+void aoDesconectarMQTT()
+{
+  Serial.println("MQTT desconectado!");
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("MQTT Desconectado");
 }
 
 void aoReceberMensagem(const char *topico, const String &mensagem)
@@ -116,14 +136,13 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
   Serial.println("Mensagem recebida!");
   Serial.printf("Topico: %s\n", topico);
   Serial.printf("Mensagem: %s\n", mensagem.c_str());
-  
+
   // TODO Ação da Tomada
 }
 
-
 void initLCD()
 {
-  Wire.begin(8, 9);
+  
 
   lcd.init();
   lcd.backlight();
