@@ -13,7 +13,7 @@ int valor = 0;
 //! ====== LEDS =============
 
 Led ledVermelho1(17);
-Led ledAmarelo(7);
+Led ledAmarelo(10);
 Led ledVerde(5);
 
 //! =============================
@@ -116,6 +116,19 @@ void loop()
     ledVermelho1.acender();
   }
 
+else if (valorPotenciometro >= 2500 && valorPotenciometro < 3000)
+{
+  
+if (!isActive)
+{
+  ledVerde.apagar();
+  ledVermelho1.apagar();
+  ledAmarelo.acender();
+}
+
+
+}
+
   if (btn.clicou())
   {
     if (valorPotenciometro < 3000)
@@ -127,6 +140,11 @@ void loop()
 
     }
   }
+
+
+
+
+
 
   conectividade.update();
 }
