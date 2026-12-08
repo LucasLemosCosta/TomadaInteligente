@@ -89,6 +89,8 @@ void initConectividade();
 void initWiFi();
 void initLCD();
 
+void atualizarEstadoShadow(const char* estado);
+
 void setup()
 {
   Serial.begin(115200);
@@ -113,16 +115,19 @@ void loop()
     digitalWrite(pinRele, HIGH);
     isActive = true;
     ledVerde.apagar();
+    atualizarEstadoShadow("ligada");
+
     ledVermelho1.acender();
   }
 
   if (btn.clicou())
   {
-    if (valorPotenciometro < 3000)
+    if (valorPotenciometro < 3000 && isActive)
     {
       ledVermelho1.apagar();
       ledVerde.acender();
       digitalWrite(pinRele, LOW);
+      atualizarEstadoShadow("desligada");
       isActive = false;
 
     }
@@ -204,11 +209,33 @@ void aoDesconectarMQTT()
   lcd.print("MQTT Desconectado");
 }
 
+void atualizarEstadoShadow(const char* estado) {
+    JsonDocument documento;
+
+    documento["state"]["reported"]["tomada"] = estado;
+
+    String mensagem;
+    serializeJson(documento, mensagem);
+
+    bool publicado = conectividade.publicar(
+        SHADOW_UPDATE,
+        mensagem.c_str()
+    );
+
+    Serial.println(publicado
+        ? "Estado reported enviado!"
+        : "Falha ao enviar estado reported!");
+
+    Serial.println(mensagem);
+}
+
 void aoReceberMensagem(const char *topico, const String &mensagem)
 {
-  Serial.println("Mensagem recebida!");
+  Serial.println("==============================");
+  Serial.println("CALLBACK MQTT EXECUTADO");
   Serial.printf("Topico: %s\n", topico);
   Serial.printf("Mensagem: %s\n", mensagem.c_str());
+  Serial.println("==============================");
 
   // Verifica se a mensagem veio do Device Shadow
   if (strcmp(topico, SHADOW_UPDATE_DELTA) == 0)
