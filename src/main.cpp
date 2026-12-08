@@ -66,6 +66,7 @@ LiquidCrystal_I2C lcd(0x27, 20, 4);
 
 // Pinons
 const int pinPotenciometro = 4;
+const int pinRele = 11;
 
 // Eventos WiFi
 void aoConectarWiFi();
@@ -87,11 +88,23 @@ void setup()
   Wire.begin(8, 9);
   initLCD();
   initConectividade();
+
+  pinMode(pinRele,OUTPUT);
+  digitalWrite(pinRele,LOW);
+
 }
 
 void loop()
 {
+  
+  static bool isActive = false;
   int valorPotenciometro = analogRead(pinPotenciometro);
+  if(valorPotenciometro > 3000 && !isActive)
+  {
+    digitalWrite(pinRele,HIGH);
+    isActive = true;
+  }
+
   conectividade.update();
 }
 
