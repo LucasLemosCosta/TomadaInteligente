@@ -4,11 +4,16 @@
 #include <LiquidCrystal_I2C.h>
 #include <ArduinoJson.h>
 #include "Led.h"
+#include <Botao.h>
+
+//!============botao============
+Botao btn(0);
+int valor = 0;
 
 //! ====== LEDS =============
 
-Led ledVermelho1(6);
-Led ledVermelho2(7);
+Led ledVermelho1(17);
+Led ledAmarelo(7);
 Led ledVerde(5);
 
 //! =============================
@@ -64,7 +69,7 @@ ConfigTopicos topicos = {
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
-//Controle 
+// Controle
 bool isMqttConnected = false;
 // Pinons
 const int pinPotenciometro = 4;
@@ -91,34 +96,39 @@ void setup()
   initLCD();
   initConectividade();
 
-  pinMode(pinRele,OUTPUT);
-  digitalWrite(pinRele,LOW);
+  btn.iniciar();
 
+  pinMode(pinRele, OUTPUT);
+  digitalWrite(pinRele, LOW);
 }
 
 void loop()
 {
-  
+  btn.atualizar();
+
   static bool isActive = false;
   int valorPotenciometro = analogRead(pinPotenciometro);
-  if(valorPotenciometro > 3000 && !isActive)
+  if (valorPotenciometro > 3000 && !isActive)
   {
-    digitalWrite(pinRele,HIGH);
+    digitalWrite(pinRele, HIGH);
     isActive = true;
+    ledVerde.apagar();
+    ledVermelho1.acender();
+  }
+
+  if (btn.clicou())
+  {
+    if (valorPotenciometro < 3000)
+    {
+      ledVermelho1.apagar();
+      ledVerde.acender();
+      digitalWrite(pinRele, LOW);
+      isActive = false;
+
+    }
   }
 
   conectividade.update();
-  static bool Flagpotenciometro = false;
-  if (valorPotenciometro > 3000 && !Flagpotenciometro && isMqttConnected)
-  {
-    Flagpotenciometro = true;
-    conectividade.publicar("senai134/TomadaInteligente/resposta", "SOBRECARGA");
-  }
-
-
-
-
-
 }
 
 void initConectividade()
