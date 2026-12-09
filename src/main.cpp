@@ -6,6 +6,17 @@
 #include "Led.h"
 #include <Botao.h>
 
+//!=============== ociosidade ===============
+
+const unsigned long DUAS_HORAS_MS = 300000UL; // 2 * 60 * 60 * 1000 ms
+
+unsigned long inicioOciosidade = 0;
+bool sistemaOcioso = false;
+//!===========================================
+
+
+
+
 //!============botao============
 Botao btn(0);
 int valor = 0;
@@ -108,7 +119,7 @@ void setup()
   lcd.setCursor(0, 2);
   lcd.print("tomada: off");
   lcd.setCursor(0, 3);
-  lcd.print("valorP: off");
+  lcd.print("valorP:    ");
   btn.iniciar();
 
   pinMode(pinRele, OUTPUT);
@@ -118,6 +129,42 @@ void setup()
 
 void loop()
 {
+
+char buffer[5]; // 4 dígitos + 1 caractere nulo final
+
+  for (int i = 0; i <= 4000; i++) {
+    // "%4d" alinha o número à direita em 4 espaços (ex: "   5", "  42", "4000")
+    // Se quiser alinhado à esquerda, use "%-4d"
+    sprintf(buffer, "%4d", i); 
+    
+    lcd.setCursor(7, 3); // Sempre escreve na mesma posição
+    lcd.print(buffer);
+
+
+
+
+  //! =======================================
+
+bool semAtividade = true; 
+
+    if (semAtividade) {
+        if (!sistemaOcioso) {
+            sistemaOcioso = true;
+            inicioOciosidade = millis(); // Começa a contar as 2 horas agora
+        }
+
+        // Verifica se já atingiu 2 horas
+        if (millis() - inicioOciosidade >= DUAS_HORAS_MS) {
+            digitalWrite(pinRele, LOW); // Desliga a tomada
+            Serial.println("Tomada desligada por 2h de inatividade.");
+        }
+    } else {
+        // Houve atividade: zera o contador
+        sistemaOcioso = false;
+    }
+
+    delay(100);
+  //!================================================
   valorPotenciometro = analogRead(pinPotenciometro);
   btn.atualizar();
 
@@ -146,8 +193,9 @@ void loop()
 
     }
   }
-
+  
   conectividade.update();
+}
 }
 
 void initConectividade()
@@ -177,6 +225,8 @@ void initWiFi()
       PORTAL_SENHA,
       PORTAL_TENTATIVAS);
 }
+
+
 void aoConectarWiFi()
 {
   Serial.println("Wi-Fi conectado!");
@@ -185,6 +235,8 @@ void aoConectarWiFi()
   initMqtt();
   ledVerde.acender();
 }
+
+
 void aoDesconectarWiFi()
 {
   Serial.println("Wi-Fi desconectado!");
@@ -192,6 +244,8 @@ void aoDesconectarWiFi()
   lcd.setCursor(6, 0);
   lcd.print("off");
 }
+
+
 
 void initMqtt()
 {
@@ -201,6 +255,8 @@ void initMqtt()
   conectividade.registrarCallbackMQTTConectado(aoConectarMQTT);
   conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
 }
+
+
 
 void aoConectarMQTT()
 {
@@ -214,12 +270,16 @@ void aoConectarMQTT()
   lcd.print("on ");
 }
 
+
+
 void aoDesconectarMQTT()
 {
   Serial.println("MQTT desconectado!");
   lcd.setCursor(6, 1);
   lcd.print("off");
 }
+
+
 
 void aoReceberMensagem(const char *topico, const String &mensagem)
 {
@@ -250,41 +310,6 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
 
     // Prepara o estado reportado
     JsonDocument resposta;
-
-    if (strcmp(estado, "ligada") == 0)
-    {
-      Serial.println("Comando recebido: LIGAR TOMADA");
-      resposta["state"]["reported"]["tomada"] = "ligada";
-    }
-    else if (strcmp(estado, "desligada") == 0)
-    {
-      Serial.println("Comando recebido: DESLIGAR TOMADA");
-      resposta["state"]["reported"]["tomada"] = "desligada";
-    }
-    else
-    {
-      Serial.println("Estado desconhecido!");
-      return;
-    }
-
-    // Converte o JSON para String
-    String payload;
-    serializeJson(resposta, payload);
-
-    // Publica o estado reported na AWS
-    bool publicado = conectividade.publicar(
-        SHADOW_UPDATE,
-        payload.c_str());
-
-    if (publicado)
-    {
-      Serial.println("Estado reported publicado!");
-      Serial.println(payload);
-    }
-    else
-    {
-      Serial.println("Falha ao publicar estado reported!");
-    }
   }
 }
 
