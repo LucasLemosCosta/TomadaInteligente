@@ -4,11 +4,16 @@
 #include <LiquidCrystal_I2C.h>
 #include <ArduinoJson.h>
 #include "Led.h"
+#include <Botao.h>
+
+//!============botao============
+Botao btn(0);
+int valor = 0;
 
 //! ====== LEDS =============
 
-Led ledVermelho1(6);
-Led ledVermelho2(7);
+Led ledVermelho1(17);
+Led ledAmarelo(7);
 Led ledVerde(5);
 
 //! =============================
@@ -19,24 +24,56 @@ Led ledVerde(5);
 #define PORTAL_SENHA nullptr
 #define PORTAL_TENTATIVAS 3
 
-// BROKER
-#define BROKER "broker.emqx.io"
-#define PORTA 1883
-#define CLIENT_ID "tomada-inteligente-esp32"
+// AWS IoT Core
+#define AWS_ENDPOINT "akkl5mbw5wlog-ats.iot.us-east-1.amazonaws.com"
+#define AWS_PORTA 8883
+#define AWS_CLIENT_ID "ESP32_Tomada_Inteligente"
 
-// Tópicos do MQTT
+// Certificados no LittleFS
+#define AWS_CA "/certs/AmazonRootCA1.pem"
+#define AWS_CERT "/certs/device.crt"
+#define AWS_PRIVATE_KEY "/certs/private.key"
+
+// Tópicos MQTT da aplicação
 #define TOPICO_COMANDO "senai134/TomadaInteligente/comando"
 #define TOPICO_RESPOSTA "senai134/TomadaInteligente/resposta"
 
-const char *TOPICOS_PUB[] = {TOPICO_RESPOSTA};
-const char *TOPICOS_SUB[] = {TOPICO_COMANDO};
-ConfigTopicos topicos = {TOPICOS_PUB, 1,TOPICOS_SUB, 1};
+// Tópicos AWS IoT Device Shadow
+#define SHADOW_GET "$aws/things/ESP32_Tomada_Inteligente/shadow/get"
+
+#define SHADOW_GET_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/accepted"
+#define SHADOW_GET_REJECTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/rejected"
+
+#define SHADOW_UPDATE_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/accepted"
+#define SHADOW_UPDATE_REJECTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/rejected"
+#define SHADOW_UPDATE_DELTA "$aws/things/ESP32_Tomada_Inteligente/shadow/update/delta"
+#define SHADOW_UPDATE "$aws/things/ESP32_Tomada_Inteligente/shadow/update"
+
+// Tópicos de publicação
+const char *TOPICOS_PUB[] = {
+    TOPICO_RESPOSTA};
+
+// Tópicos de inscrição
+const char *TOPICOS_SUB[] = {
+    TOPICO_COMANDO,
+    SHADOW_GET_ACCEPTED,
+    SHADOW_GET_REJECTED,
+    SHADOW_UPDATE_ACCEPTED,
+    SHADOW_UPDATE_REJECTED,
+    SHADOW_UPDATE_DELTA};
+
+ConfigTopicos topicos = {
+    TOPICOS_PUB, 1,
+    TOPICOS_SUB, 6};
 
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
-//Pinons
+// Controle
+bool isMqttConnected = false;
+// Pinons
 const int pinPotenciometro = 4;
+const int pinRele = 11;
 
 int valorPotenciometro = 0;
 
@@ -45,8 +82,10 @@ const int ywifi = 0;
 // Eventos WiFi
 void aoConectarWiFi();
 void aoDesconectarWiFi();
-//Eventos Mqtt
+// Eventos Mqtt
 void aoReceberMensagem(const char *topico, const String &mensagem);
+void aoConectarMQTT();
+void aoDesconectarMQTT();
 
 // Inicialização de processos
 void initMqtt();
@@ -58,6 +97,7 @@ void CortarEnergia();
 void setup()
 {
   Serial.begin(115200);
+  Wire.begin(8, 9);
   initLCD();
   initConectividade();
 
@@ -69,12 +109,44 @@ void setup()
   lcd.print("tomada: off");
   lcd.setCursor(0, 3);
   lcd.print("valorP: off");
+  btn.iniciar();
+
+  pinMode(pinRele, OUTPUT);
+  digitalWrite(pinRele, LOW);
 }
 
 
 void loop()
 {
   valorPotenciometro = analogRead(pinPotenciometro);
+  btn.atualizar();
+
+  static bool isActive = false;
+  int valorPotenciometro = analogRead(pinPotenciometro);
+  if (valorPotenciometro > 3000 && !isActive)
+  {
+    digitalWrite(pinRele, HIGH);
+    isActive = true;
+    ledVerde.apagar();
+    lcd.setCursor(8, 2);
+    lcd.print("off");
+    ledVermelho1.acender();
+  }
+
+  if (btn.clicou())
+  {
+    if (valorPotenciometro < 3000)
+    {
+      lcd.setCursor(8, 2);
+      lcd.print("on ");
+      ledVermelho1.apagar();
+      ledVerde.acender();
+      digitalWrite(pinRele, LOW);
+      isActive = false;
+
+    }
+  }
+
   conectividade.update();
 }
 
@@ -83,11 +155,15 @@ void initConectividade()
   initWiFi();
   initMqtt();
 
-  conectividade.beginSimples(
+  conectividade.beginAWS(
       WIFI_SALVO,
-      {BROKER, PORTA, CLIENT_ID, "", ""},
-      topicos
-    );
+      {AWS_ENDPOINT,
+       AWS_PORTA,
+       AWS_CLIENT_ID,
+       AWS_CA,
+       AWS_CERT,
+       AWS_PRIVATE_KEY},
+      topicos);
 }
 
 void initWiFi()
@@ -99,8 +175,7 @@ void initWiFi()
       PORTAL_AUTOMATICO,
       PORTAL_NOME,
       PORTAL_SENHA,
-      PORTAL_TENTATIVAS
-    );
+      PORTAL_TENTATIVAS);
 }
 void aoConectarWiFi()
 {
@@ -123,6 +198,27 @@ void initMqtt()
   lcd.setCursor(6, 1);
   lcd.print("on ");
   conectividade.registrarCallbackMensagem(aoReceberMensagem);
+  conectividade.registrarCallbackMQTTConectado(aoConectarMQTT);
+  conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
+}
+
+void aoConectarMQTT()
+{
+  Serial.println("MQTT conectado!");
+
+  conectividade.publicar(SHADOW_GET, "{}");
+
+  conectividade.publicar(TOPICO_RESPOSTA, "MQTT Conectado");
+
+  lcd.setCursor(6, 1);
+  lcd.print("on ");
+}
+
+void aoDesconectarMQTT()
+{
+  Serial.println("MQTT desconectado!");
+  lcd.setCursor(6, 1);
+  lcd.print("off");
 }
 
 void aoReceberMensagem(const char *topico, const String &mensagem)
@@ -130,52 +226,73 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
   Serial.println("Mensagem recebida!");
   Serial.printf("Topico: %s\n", topico);
   Serial.printf("Mensagem: %s\n", mensagem.c_str());
-  
-  // TODO Ação da Tomada
-}
 
+  // Verifica se a mensagem veio do Device Shadow
+  if (strcmp(topico, SHADOW_UPDATE_DELTA) == 0)
+  {
+    JsonDocument documento;
+
+    DeserializationError erro = deserializeJson(documento, mensagem);
+
+    if (erro)
+    {
+      Serial.println("Erro ao interpretar JSON do Shadow!");
+      return;
+    }
+
+    const char *estado = documento["state"]["tomada"];
+
+    if (estado == nullptr)
+    {
+      Serial.println("Estado da tomada nao encontrado!");
+      return;
+    }
+
+    // Prepara o estado reportado
+    JsonDocument resposta;
+
+    if (strcmp(estado, "ligada") == 0)
+    {
+      Serial.println("Comando recebido: LIGAR TOMADA");
+      resposta["state"]["reported"]["tomada"] = "ligada";
+    }
+    else if (strcmp(estado, "desligada") == 0)
+    {
+      Serial.println("Comando recebido: DESLIGAR TOMADA");
+      resposta["state"]["reported"]["tomada"] = "desligada";
+    }
+    else
+    {
+      Serial.println("Estado desconhecido!");
+      return;
+    }
+
+    // Converte o JSON para String
+    String payload;
+    serializeJson(resposta, payload);
+
+    // Publica o estado reported na AWS
+    bool publicado = conectividade.publicar(
+        SHADOW_UPDATE,
+        payload.c_str());
+
+    if (publicado)
+    {
+      Serial.println("Estado reported publicado!");
+      Serial.println(payload);
+    }
+    else
+    {
+      Serial.println("Falha ao publicar estado reported!");
+    }
+  }
+}
 
 void initLCD()
 {
-  Wire.begin(8, 9);
 
   lcd.init();
   lcd.backlight();
 
   //! -------------------------------
-}
-
-void CortarEnergia()
-{
-  ledVerde.apagar();
-  lcd.setCursor(8, 2);
-  lcd.print("on ");
-unsigned long Tempoatual= millis();
-  static unsigned long passado = 0;
-  static int contador = 0;
-
-if (Tempoatual >= passado + 500 )
-  {
-   contador = contador +1;
-
-  if (contador >= 3) {
-  contador=0;
-  passado = Tempoatual;
-  }
-
- if(contador < 1)
-    {
-     ledVermelho1.acender();
-     ledVermelho2.apagar();
-    }
-  else if(contador < 2)
-    {
-      ledVermelho1.apagar();
-      ledVermelho2.acender();
-    }
-    passado = Tempoatual;
-  }
-    
-
-lcd.print("! Sobrecarga na Rede !");
 }
