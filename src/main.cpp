@@ -42,10 +42,8 @@ Led ledVerde(5);
 #define SHADOW_GET "$aws/things/ESP32_Tomada_Inteligente/shadow/get"
 
 #define SHADOW_GET_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/accepted"
-#define SHADOW_GET_REJECTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/rejected"
 
 #define SHADOW_UPDATE_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/accepted"
-#define SHADOW_UPDATE_REJECTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/rejected"
 #define SHADOW_UPDATE_DELTA "$aws/things/ESP32_Tomada_Inteligente/shadow/update/delta"
 #define SHADOW_UPDATE "$aws/things/ESP32_Tomada_Inteligente/shadow/update"
 
@@ -57,20 +55,16 @@ const char *TOPICOS_PUB[] = {
 const char *TOPICOS_SUB[] = {
     TOPICO_COMANDO,
     SHADOW_GET_ACCEPTED,
-    SHADOW_GET_REJECTED,
     SHADOW_UPDATE_ACCEPTED,
-    SHADOW_UPDATE_REJECTED,
     SHADOW_UPDATE_DELTA};
 
 ConfigTopicos topicos = {
     TOPICOS_PUB, 1,
-    TOPICOS_SUB, 6};
+    TOPICOS_SUB, 4};
 
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
-// Controle
-bool isMqttConnected = false;
 // Pinons
 const int pinPotenciometro = 4;
 const int pinRele = 11;
@@ -89,7 +83,10 @@ void initConectividade();
 void initWiFi();
 void initLCD();
 
-void atualizarEstadoShadow(const char* estado);
+void atualizarEstadoShadow(const char *estado);
+
+// Estado Tomada
+bool estadoTomada = false;
 
 void setup()
 {
@@ -101,39 +98,34 @@ void setup()
   btn.iniciar();
 
   pinMode(pinRele, OUTPUT);
-  digitalWrite(pinRele, LOW);
 }
 
 void loop()
 {
+  conectividade.update();
   btn.atualizar();
-
-  static bool isActive = false;
   int valorPotenciometro = analogRead(pinPotenciometro);
-  if (valorPotenciometro > 3000 && !isActive)
+  if (valorPotenciometro > 3000 && !estadoTomada)
   {
-    digitalWrite(pinRele, HIGH);
-    isActive = true;
+    estadoTomada = true;
     ledVerde.apagar();
-    atualizarEstadoShadow("ligada");
+    atualizarEstadoShadow("desligada");
 
     ledVermelho1.acender();
   }
 
   if (btn.clicou())
   {
-    if (valorPotenciometro < 3000 && isActive)
+    if (valorPotenciometro < 3000 && estadoTomada)
     {
       ledVermelho1.apagar();
       ledVerde.acender();
-      digitalWrite(pinRele, LOW);
-      atualizarEstadoShadow("desligada");
-      isActive = false;
-
+      estadoTomada = false;
+      atualizarEstadoShadow("ligada");
     }
   }
 
-  conectividade.update();
+  digitalWrite(pinRele, estadoTomada);
 }
 
 void initConectividade()
@@ -170,7 +162,6 @@ void aoConectarWiFi()
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("Wi-Fi Conectado");
-  ledVerde.acender();
 }
 void aoDesconectarWiFi()
 {
@@ -193,9 +184,7 @@ void aoConectarMQTT()
   Serial.println("MQTT conectado!");
 
   conectividade.publicar(SHADOW_GET, "{}");
-
   conectividade.publicar(TOPICO_RESPOSTA, "MQTT Conectado");
-
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("MQTT Conectado");
@@ -209,24 +198,25 @@ void aoDesconectarMQTT()
   lcd.print("MQTT Desconectado");
 }
 
-void atualizarEstadoShadow(const char* estado) {
-    JsonDocument documento;
+void atualizarEstadoShadow(const char *estado)
+{
+  JsonDocument documento;
 
-    documento["state"]["reported"]["tomada"] = estado;
+  documento["state"]["desired"]["tomada"] = estado;
+  
 
-    String mensagem;
-    serializeJson(documento, mensagem);
+  String mensagem;
+  serializeJson(documento, mensagem);
 
-    bool publicado = conectividade.publicar(
-        SHADOW_UPDATE,
-        mensagem.c_str()
-    );
+  bool publicado = conectividade.publicar(
+      SHADOW_UPDATE,
+      mensagem.c_str());
 
-    Serial.println(publicado
-        ? "Estado reported enviado!"
-        : "Falha ao enviar estado reported!");
+  Serial.println(publicado
+                     ? "Estado reported enviado!"
+                     : "Falha ao enviar estado reported!");
 
-    Serial.println(mensagem);
+  Serial.println(mensagem);
 }
 
 void aoReceberMensagem(const char *topico, const String &mensagem)
@@ -237,7 +227,49 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
   Serial.printf("Mensagem: %s\n", mensagem.c_str());
   Serial.println("==============================");
 
-  // Verifica se a mensagem veio do Device Shadow
+  if (strcmp(topico, SHADOW_GET_ACCEPTED) == 0)
+  {
+    JsonDocument documento;
+    DeserializationError erro = deserializeJson(documento, mensagem);
+
+    const char *estado = documento["state"]["desired"]["tomada"];
+
+    if (estado == nullptr)
+    {
+      estado = documento["state"]["reported"]["tomada"];
+    }
+    Serial.print("Estado recuperado da AWS: ");
+    Serial.println(estado);
+
+    if (strcmp(estado, "ligada") == 0)
+    {
+      estadoTomada = false;
+    }
+    else if (strcmp(estado, "desligada") == 0)
+    {
+      estadoTomada = true;
+    }
+    else
+    {
+      Serial.println("Estado desconhecido!");
+      return;
+    }
+
+    digitalWrite(pinRele, estadoTomada);
+
+    if (!estadoTomada)
+    {
+      ledVermelho1.acender();
+      ledVerde.apagar();
+    }
+    else
+    {
+      ledVermelho1.apagar();
+      ledVerde.acender();
+    }
+
+    Serial.println("Estado inicial sincronizado!");
+  }
   if (strcmp(topico, SHADOW_UPDATE_DELTA) == 0)
   {
     JsonDocument documento;
@@ -246,7 +278,7 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
 
     if (erro)
     {
-      Serial.println("Erro ao interpretar JSON do Shadow!");
+      Serial.println("Erro ao interpretar JSON!");
       return;
     }
 
@@ -254,22 +286,29 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
 
     if (estado == nullptr)
     {
-      Serial.println("Estado da tomada nao encontrado!");
+      Serial.println("Estado nao encontrado!");
       return;
     }
 
-    // Prepara o estado reportado
     JsonDocument resposta;
 
     if (strcmp(estado, "ligada") == 0)
     {
       Serial.println("Comando recebido: LIGAR TOMADA");
-      resposta["state"]["reported"]["tomada"] = "ligada";
+
+      estadoTomada = true;
+
+      ledVermelho1.acender();
+      ledVerde.apagar();
     }
     else if (strcmp(estado, "desligada") == 0)
     {
       Serial.println("Comando recebido: DESLIGAR TOMADA");
-      resposta["state"]["reported"]["tomada"] = "desligada";
+
+      estadoTomada = false;
+
+      ledVermelho1.apagar();
+      ledVerde.acender();
     }
     else
     {
@@ -277,24 +316,22 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
       return;
     }
 
-    // Converte o JSON para String
+    digitalWrite(pinRele, estadoTomada);
+
+    resposta["state"]["reported"]["tomada"] = estado;
+
     String payload;
     serializeJson(resposta, payload);
 
-    // Publica o estado reported na AWS
     bool publicado = conectividade.publicar(
         SHADOW_UPDATE,
         payload.c_str());
 
-    if (publicado)
-    {
-      Serial.println("Estado reported publicado!");
-      Serial.println(payload);
-    }
-    else
-    {
-      Serial.println("Falha ao publicar estado reported!");
-    }
+    Serial.println(publicado
+                       ? "Estado reported publicado!"
+                       : "Falha ao publicar estado reported!");
+
+    Serial.println(payload);
   }
 }
 
