@@ -38,6 +38,10 @@ LiquidCrystal_I2C lcd(0x27, 20, 4);
 //Pinons
 const int pinPotenciometro = 4;
 
+int valorPotenciometro = 0;
+
+const int ywifi = 0;
+
 // Eventos WiFi
 void aoConectarWiFi();
 void aoDesconectarWiFi();
@@ -49,18 +53,28 @@ void initMqtt();
 void initConectividade();
 void initWiFi();
 void initLCD();
+void CortarEnergia();
 
 void setup()
 {
   Serial.begin(115200);
   initLCD();
   initConectividade();
+
+  lcd.setCursor(0,0);
+  lcd.print("wifi: off");
+  lcd.setCursor(0,1);
+  lcd.print("mqtt: off");
+  lcd.setCursor(0, 2);
+  lcd.print("tomada: off");
+  lcd.setCursor(0, 3);
+  lcd.print("valorP: off");
 }
+
 
 void loop()
 {
-  int valorPotenciometro = analogRead(pinPotenciometro);
-  delay(500);
+  valorPotenciometro = analogRead(pinPotenciometro);
   conectividade.update();
 }
 
@@ -91,23 +105,23 @@ void initWiFi()
 void aoConectarWiFi()
 {
   Serial.println("Wi-Fi conectado!");
+  lcd.setCursor(6, 0);
+  lcd.print("on ");
   initMqtt();
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Wi-Fi Conectado");
   ledVerde.acender();
 }
 void aoDesconectarWiFi()
 {
   Serial.println("Wi-Fi desconectado!");
   
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Wi-Fi desconectado");
+  lcd.setCursor(6, 0);
+  lcd.print("off");
 }
 
 void initMqtt()
 {
+  lcd.setCursor(6, 1);
+  lcd.print("on ");
   conectividade.registrarCallbackMensagem(aoReceberMensagem);
 }
 
@@ -128,8 +142,40 @@ void initLCD()
   lcd.init();
   lcd.backlight();
 
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("LCD conectado!");
+  //! -------------------------------
 }
 
+void CortarEnergia()
+{
+  ledVerde.apagar();
+  lcd.setCursor(8, 2);
+  lcd.print("on ");
+unsigned long Tempoatual= millis();
+  static unsigned long passado = 0;
+  static int contador = 0;
+
+if (Tempoatual >= passado + 500 )
+  {
+   contador = contador +1;
+
+  if (contador >= 3) {
+  contador=0;
+  passado = Tempoatual;
+  }
+
+ if(contador < 1)
+    {
+     ledVermelho1.acender();
+     ledVermelho2.apagar();
+    }
+  else if(contador < 2)
+    {
+      ledVermelho1.apagar();
+      ledVermelho2.acender();
+    }
+    passado = Tempoatual;
+  }
+    
+
+lcd.print("! Sobrecarga na Rede !");
+}
