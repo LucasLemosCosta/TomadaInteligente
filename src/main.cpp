@@ -123,16 +123,27 @@ void setup()
 
 void loop()
 {
+
+  static bool isDanger = false;
   valorPotenciometro = analogRead(pinPotenciometro);
+
   // Quando o  eu mando ligado o estado da tomada tem que ser false e quando eu mando desligado o estado da tomada tem que ser true
   conectividade.update();
   btn.atualizar();
-
-
-  int valorPotenciometro = analogRead(pinPotenciometro);
+  if(valorPotenciometro >  2000 && !isDanger)
+  {
+    isDanger = true;
+    ledAmarelo.acender();
+  }
+  else if(valorPotenciometro <  2000 && isDanger)
+  {
+    isDanger = false;
+    ledAmarelo.apagar();
+  }
   if (valorPotenciometro > 3000 && !estadoTomada)
   {
     estadoTomada = true;
+    ledAmarelo.apagar();
     atualizarEstadoShadow("desligada");
   }
 
