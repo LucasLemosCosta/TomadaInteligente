@@ -109,17 +109,15 @@ void setup()
   btn.iniciar();
   initConectividade();
 
-  lcd.setCursor(0,0);
+  lcd.setCursor(0, 0);
   lcd.print("wifi: off");
-  lcd.setCursor(0,1);
+  lcd.setCursor(0, 1);
   lcd.print("mqtt: off");
   lcd.setCursor(0, 2);
   lcd.print("tomada: off");
   lcd.setCursor(0, 3);
-  lcd.print("valorP: off");
-
+  lcd.print("Energia: Segura  ");
 }
-
 
 void loop()
 {
@@ -130,20 +128,34 @@ void loop()
   // Quando o  eu mando ligado o estado da tomada tem que ser false e quando eu mando desligado o estado da tomada tem que ser true
   conectividade.update();
   btn.atualizar();
-  if(valorPotenciometro >  2000 && !isDanger)
+  if (valorPotenciometro > 2000 && !isDanger)
   {
     isDanger = true;
     ledAmarelo.acender();
+    if (valorPotenciometro < 3000)
+    {
+      lcd.setCursor(0, 3);
+      lcd.print("Energia: Em risco");
+    }
+    else
+    {
+      lcd.setCursor(0, 3);
+      lcd.print("Energia: Perigosa");
+    }
   }
-  else if(valorPotenciometro <  2000 && isDanger)
+  else if (valorPotenciometro < 2000 && isDanger)
   {
     isDanger = false;
     ledAmarelo.apagar();
+    lcd.setCursor(0, 3);
+    lcd.print("Energia: Segura  ");
   }
   if (valorPotenciometro > 3000 && !estadoTomada)
   {
     estadoTomada = true;
     ledAmarelo.apagar();
+    lcd.setCursor(0, 3);
+    lcd.print("Energia: Perigosa");
     atualizarEstadoShadow("desligada");
   }
 
@@ -199,7 +211,7 @@ void aoConectarWiFi()
 void aoDesconectarWiFi()
 {
   Serial.println("Wi-Fi desconectado!");
-  
+
   lcd.setCursor(6, 0);
   lcd.print("off");
 }
