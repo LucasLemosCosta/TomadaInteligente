@@ -314,11 +314,15 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
     {
       ledVermelho1.acender();
       ledVerde.apagar();
+      lcd.setCursor(0, 2);
+      lcd.print("tomada: off");
     }
     else
     {
       ledVerde.acender();
       ledVermelho1.apagar();
+      lcd.setCursor(0, 2);
+      lcd.print("tomada: on ");
     }
 
     digitalWrite(pinRele, estadoTomada);
@@ -354,6 +358,8 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
 
       ledVerde.acender();
       ledVermelho1.apagar();
+      lcd.setCursor(0, 2);
+      lcd.print("tomada: on ");
     }
     else if (strcmp(estado, "desligada") == 0)
     {
@@ -363,6 +369,8 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
 
       ledVerde.apagar();
       ledVermelho1.acender();
+      lcd.setCursor(0, 2);
+      lcd.print("tomada: off");
     }
     else
     {
