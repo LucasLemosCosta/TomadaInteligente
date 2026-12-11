@@ -7,108 +7,79 @@
 #include <Botao.h>
 
 //!============botao============
-Botao btn(0);
-int valor = 0;
-
 //! ====== LEDS =============
-
-Led ledVermelho1(17);
-Led ledAmarelo(7);
-Led ledVerde(5);
-
-//! =============================
-
-// WiFI Portal
+//! WiFi Portal
 #define PORTAL_AUTOMATICO true
 #define PORTAL_NOME "PORTAL_TOMADA_INTELIGENTE"
 #define PORTAL_SENHA nullptr
 #define PORTAL_TENTATIVAS 3
-
-// AWS IoT Core
+//! Conexão AWS
 #define AWS_ENDPOINT "akkl5mbw5wlog-ats.iot.us-east-1.amazonaws.com"
 #define AWS_PORTA 8883
 #define AWS_CLIENT_ID "ESP32_Tomada_Inteligente_Lucas_Casa"
-
-// Certificados no LittleFS
+//! Certificados
 #define AWS_CA "/certs/AmazonRootCA1.pem"
 #define AWS_CERT "/certs/device.crt"
 #define AWS_PRIVATE_KEY "/certs/private.key"
-
-// Tópicos MQTT da aplicação
+//! Tópicos MQTT da aplicação
 #define TOPICO_COMANDO "senai134/TomadaInteligente/comando"
 #define TOPICO_RESPOSTA "senai134/TomadaInteligente/resposta"
-
-// Tópicos AWS IoT Device Shadow
-#define SHADOW_GET "$aws/things/ESP32_Tomada_Inteligente/shadow/get"
-
-#define SHADOW_GET_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/accepted"
-
-#define SHADOW_UPDATE_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/accepted"
-#define SHADOW_UPDATE_DELTA "$aws/things/ESP32_Tomada_Inteligente/shadow/update/delta"
-#define SHADOW_UPDATE "$aws/things/ESP32_Tomada_Inteligente/shadow/update"
-
-// Tópicos de publicação
+//! Tópicos AWS IoT Device Shadow
+#define SHADOW_GET "$aws/things/ESP32_Tomada_Inteligente/shadow/get"                         //*Solicita as informações
+#define SHADOW_GET_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/get/accepted"       //* Envia o shadows salvo
+#define SHADOW_UPDATE_ACCEPTED "$aws/things/ESP32_Tomada_Inteligente/shadow/update/accepted" //* Envia se recebeu
+#define SHADOW_UPDATE_DELTA "$aws/things/ESP32_Tomada_Inteligente/shadow/update/delta"       //* Atualiza o shadows
+#define SHADOW_UPDATE "$aws/things/ESP32_Tomada_Inteligente/shadow/update"                   //* Atualiza o shadows
+//! Tópicos de publicação
 const char *TOPICOS_PUB[] = {
     TOPICO_RESPOSTA};
-
-// Tópicos de inscrição
+//! Tópicos de inscrição
 const char *TOPICOS_SUB[] = {
     TOPICO_COMANDO,
     SHADOW_GET_ACCEPTED,
     SHADOW_UPDATE_ACCEPTED,
     SHADOW_UPDATE_DELTA,
 };
-
+//! Configuração dos tópicos
 ConfigTopicos topicos = {
     TOPICOS_PUB, 1,
     TOPICOS_SUB, 5};
-
-// Instacias
+//! Instacias/Objetos
 LiquidCrystal_I2C lcd(0x27, 20, 4);
-
-// Pinons
+Led ledVermelho1(17);
+Led ledAmarelo(7);
+Led ledVerde(5);
+Botao btn(0);
+//! Pinons
 const int pinPotenciometro = 4;
 const int pinRele = 11;
-
-int valorPotenciometro = 0;
-
-const int ywifi = 0;
-
-// Eventos WiFi
+//! Eventos WiFi
 void aoConectarWiFi();
 void aoDesconectarWiFi();
-// Eventos Mqtt
+//! Eventos Mqtt
 void aoReceberMensagem(const char *topico, const String &mensagem);
 void aoConectarMQTT();
 void aoDesconectarMQTT();
-
-// Inicialização de processos
+//! Inicialização de processos
 void initMqtt();
 void initConectividade();
 void initWiFi();
 void initLCD();
 void CortarEnergia();
-
 void atualizarEstadoShadow(const char *estado);
-
-// Estado Tomada
+//! Estado Tomada
 bool estadoTomada = false;
-
-/// Teste Tirar Depois
-unsigned long ultimoGET = 0;
-bool testeGET = false;
 
 void setup()
 {
+  //!Iniciando Processos
   Serial.begin(115200);
   Wire.begin(8, 9);
-  pinMode(pinRele, OUTPUT);
   btn.iniciar();
+  pinMode(pinRele, OUTPUT);
   initLCD();
-  pinMode(pinRele, OUTPUT);
-  btn.iniciar();
   initConectividade();
-
+  //!Configurando LCD
   lcd.setCursor(0, 0);
   lcd.print("wifi: off");
   lcd.setCursor(0, 1);
@@ -121,13 +92,12 @@ void setup()
 
 void loop()
 {
-
+  //* relé ligado é false / relé desligado é true
   static bool isDanger = false;
-  valorPotenciometro = analogRead(pinPotenciometro);
-
-  // Quando o  eu mando ligado o estado da tomada tem que ser false e quando eu mando desligado o estado da tomada tem que ser true
+  int valorPotenciometro = analogRead(pinPotenciometro);
   conectividade.update();
   btn.atualizar();
+
   if (valorPotenciometro > 2000 && !isDanger)
   {
     isDanger = true;
@@ -411,9 +381,6 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
 
 void initLCD()
 {
-
   lcd.init();
   lcd.backlight();
-
-  //! -------------------------------
 }
