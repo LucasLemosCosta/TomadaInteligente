@@ -92,26 +92,23 @@ void setup()
 
 void loop()
 {
-  //* relé ligado é false / relé desligado é true
+  //! relé ligado é false / relé desligado é true
+
+  //* Controle Tensão
   static bool isDanger = false;
   int valorPotenciometro = analogRead(pinPotenciometro);
+  //* Atualização de processos
   conectividade.update();
   btn.atualizar();
-
-  if (valorPotenciometro > 2000 && !isDanger)
+  
+  //* Alerta de risco
+  bool triggerIsDanger = valorPotenciometro > 2000 && !isDanger; 
+  if (triggerIsDanger)
   {
     isDanger = true;
     ledAmarelo.acender();
-    if (valorPotenciometro < 3000)
-    {
-      lcd.setCursor(0, 3);
-      lcd.print("Energia: Em risco");
-    }
-    else
-    {
-      lcd.setCursor(0, 3);
-      lcd.print("Energia: Perigosa");
-    }
+    lcd.setCursor(0, 3);
+    lcd.print("Energia: Em risco");
   }
   else if (valorPotenciometro < 2000 && isDanger)
   {
@@ -120,6 +117,8 @@ void loop()
     lcd.setCursor(0, 3);
     lcd.print("Energia: Segura  ");
   }
+
+  //* Corta o relé
   if (valorPotenciometro > 3000 && !estadoTomada)
   {
     estadoTomada = true;
@@ -128,7 +127,7 @@ void loop()
     lcd.print("Energia: Perigosa");
     atualizarEstadoShadow("desligada");
   }
-
+  //* Voltando relé manualmente
   if (btn.clicou())
   {
     if (valorPotenciometro < 3000 && estadoTomada)
@@ -137,12 +136,13 @@ void loop()
       atualizarEstadoShadow("ligada");
     }
   }
-
+  //!Controlando relé
   digitalWrite(pinRele, estadoTomada);
 }
 
 void initConectividade()
 {
+
   initWiFi();
   initMqtt();
 
@@ -162,9 +162,10 @@ void initConectividade()
 
 void initWiFi()
 {
+  //* Callbacks WiFi
   conectividade.registrarCallbackWiFiConectado(aoConectarWiFi);
   conectividade.registrarCallbackWiFiDesconectado(aoDesconectarWiFi);
-
+  //*Configuração das portas WiFi
   conectividade.definirPortalAutomatico(
       PORTAL_AUTOMATICO,
       PORTAL_NOME,
@@ -188,8 +189,7 @@ void aoDesconectarWiFi()
 
 void initMqtt()
 {
-  lcd.setCursor(6, 1);
-  lcd.print("on ");
+  //* Callback Mqtt
   conectividade.registrarCallbackMensagem(aoReceberMensagem);
   conectividade.registrarCallbackMQTTConectado(aoConectarMQTT);
   conectividade.registrarCallbackMQTTDesconectado(aoDesconectarMQTT);
@@ -198,11 +198,12 @@ void initMqtt()
 void aoConectarMQTT()
 {
   Serial.println("MQTT conectado!");
-
-  conectividade.publicar(TOPICO_RESPOSTA, "MQTT Conectado");
-
   lcd.setCursor(6, 1);
   lcd.print("on ");
+
+  //* Comunicando ao BROKER que está conectado 
+  conectividade.publicar(TOPICO_RESPOSTA, "MQTT Conectado");
+  //* Pedindo histórico do shadows
   conectividade.publicar(SHADOW_GET, "{}");
 }
 
@@ -235,14 +236,12 @@ void atualizarEstadoShadow(const char *estado)
 
 void aoReceberMensagem(const char *topico, const String &mensagem)
 {
+  //! Informações do tópico 
   Serial.println("==============================");
   Serial.println("CALLBACK MQTT EXECUTADO");
   Serial.printf("Topico: %s\n", topico);
   Serial.printf("Mensagem: %s\n", mensagem.c_str());
   Serial.println("==============================");
-
-  Serial.println("CALLBACK ENTROU!");
-
   Serial.print("Tamanho do topico: ");
   Serial.println(strlen(topico));
 
@@ -250,6 +249,7 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
   Serial.print(topico);
   Serial.println("]");
 
+  //! Pegando Histórico do shadows
   if (strcmp(topico, SHADOW_GET_ACCEPTED) == 0)
   {
     JsonDocument documento;
@@ -310,6 +310,7 @@ void aoReceberMensagem(const char *topico, const String &mensagem)
     digitalWrite(pinRele, estadoTomada);
     Serial.println("Estado inicial sincronizado!");
   }
+  //! Atualizar Shadow via comando 
   if (strcmp(topico, SHADOW_UPDATE_DELTA) == 0)
   {
     JsonDocument documento;
