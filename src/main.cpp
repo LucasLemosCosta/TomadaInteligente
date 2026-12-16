@@ -80,6 +80,10 @@ ConfigTopicos topicos = {
 // Instacias
 LiquidCrystal_I2C lcd(0x27, 20, 4);
 
+// flag de mudança
+bool mudancaPoten = false;
+int valorAnterior = 0;
+
 // Controle
 bool isMqttConnected = false;
 // Pinons
@@ -129,25 +133,10 @@ void setup()
 
 void loop()
 {
-
-char buffer[5]; // 4 dígitos + 1 caractere nulo final
-
-  for (int i = 0; i <= 4000; i++) {
-    // "%4d" alinha o número à direita em 4 espaços (ex: "   5", "  42", "4000")
-    // Se quiser alinhado à esquerda, use "%-4d"
-    sprintf(buffer, "%4d", i); 
-    
-    lcd.setCursor(7, 3); // Sempre escreve na mesma posição
-    lcd.print(buffer);
-
-
-
-
-  //! =======================================
-
 bool semAtividade = true; 
 
-    if (semAtividade) {
+    if (semAtividade)
+     {
         if (!sistemaOcioso) {
             sistemaOcioso = true;
             inicioOciosidade = millis(); // Começa a contar as 2 horas agora
@@ -158,7 +147,8 @@ bool semAtividade = true;
             digitalWrite(pinRele, LOW); // Desliga a tomada
             Serial.println("Tomada desligada por 2h de inatividade.");
         }
-    } else {
+    } 
+    else {
         // Houve atividade: zera o contador
         sistemaOcioso = false;
     }
@@ -196,7 +186,7 @@ bool semAtividade = true;
   
   conectividade.update();
 }
-}
+
 
 void initConectividade()
 {
@@ -213,6 +203,7 @@ void initConectividade()
        AWS_PRIVATE_KEY},
       topicos);
 }
+
 
 void initWiFi()
 {
